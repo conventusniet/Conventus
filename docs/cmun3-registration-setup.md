@@ -336,19 +336,16 @@ Everything below is in `lib/cmun3-config.js` (no secrets, committed):
 | `COMMITTEES[].comingSoon` | `true` lists a committee but keeps it out of registration (IPL for now) |
 | `CMUN3_OPEN` | `false` closes registrations (pages show a notice, API returns 410) |
 | `CMUN3_DATE`, `CMUN3_VENUE`, `CMUN3_ELIGIBILITY` | shown in the page headers; the venue reads "To be announced" while empty |
-| `COMMITTEES[].matrixTab` | each committee's tab in the portfolio matrix Sheet (the number after `gid=` in the tab's URL); the Sheet itself is the `CMUN3_MATRIX_SHEET_ID` environment variable; see "Portfolio matrix" below |
 
 Every CMUN 3.0 page uses the Conventus colours and serif, like the rest of the site. Each committee's photographs are in `components/cmun3Theme.js` (`PHOTOS`), and the photos in the moving strips are `MOMENTS` in the same file. **Adding a new committee** needs an entry in the config and its photos in `PHOTOS` (its page fails to build without both), plus its code in `COMMITTEES` at the top of the Apps Script. Its slug must not be `register`.
 
 ## Portfolio matrix
 
-The page `/cmun-3/matrix` (linked from the form, the committee pages and the CMUN 3.0 menu) lists every committee's portfolios and whether each is still free. It is read from the team's Google Sheet "Conventus MUN 3.0 Matrix" by the website's server and **refreshed every 5 minutes**, so registrants never get the Sheet's link. If the Sheet can't be read, the page keeps showing the last copy it read.
+The page `/cmun-3/matrix` (linked from the form, the committee pages and the CMUN 3.0 menu) shows the team's Google Sheet "Conventus MUN 3.0 Matrix" itself, **read-only**, embedded in the page, with an "Open in Google Sheets" button (handy on phones). Visitors see the Sheet exactly as the team leaves it, cell colours included, as soon as it changes. Nobody can edit it from the site.
 
-- The Sheet's ID (between `/d/` and `/edit` in its URL) is the Vercel environment variable `CMUN3_MATRIX_SHEET_ID`, kept out of the code because the repository is public. Without it the page says the matrix could not be loaded.
-- Keep the Sheet's sharing at **"Anyone with the link: Viewer"**. Making it private stops the page updating.
-- To mark a portfolio, **type** in its Status cell: `Allotted` (shown struck through) or `On hold`. Colouring a cell is not enough: the website only sees text. Any other word also counts as on hold, so nothing is shown as free by mistake; a blank cell or `Available` is free.
-- In each tab, keep the header row with a `Portfolio` column (and `Status`; AIPPM's `Party` is shown too). A label row followed by another header row starts a group, like UNHRC's `OBSERVERS`.
-- Renaming or reordering tabs is fine. Deleting a tab and making a new one changes its gid: update `matrixTab` in `lib/cmun3-config.js`.
+- Keep the Sheet's sharing at **"Anyone with the link: Viewer"**. Anything stricter and visitors see a Google sign-in box instead of the matrix; never give "Editor" to "Anyone with the link".
+- Mark availability in the Sheet however the team likes: the Status column, cell colours, or both. The key on the Main tab (ON HOLD, ALLOTTED) is shown too.
+- The Sheet's ID (between `/d/` and `/edit` in its URL) is the Vercel environment variable `CMUN3_MATRIX_SHEET_ID`, kept out of the code because the repository is public. Without it the page says the matrix is not available. Changing it needs a redeploy.
 
 ## Photographs
 
