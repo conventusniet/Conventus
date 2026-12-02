@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Menu, ChevronDown, ChevronRight } from 'lucide-react';
+import { CMUN3_NAME, CMUN3_PATH, COMMITTEES, MATRIX_PATH, REGISTER_PATH, committeePath } from '../lib/cmun3-config';
 
 const Header = ({ theme = 'default' }) => {
     const [isOpen, setIsOpen] = useState(false);
@@ -32,6 +33,16 @@ const Header = ({ theme = 'default' }) => {
                 { href: "/mun1.0", label: "MUN 1.0" },
                 { href: "/Resources", label: "Diplomatic Resources" },
             ]
+        },
+        {
+            href: "#",
+            label: CMUN3_NAME,
+            dropdown: [
+                { href: REGISTER_PATH, label: "Register" },
+                { href: MATRIX_PATH, label: "Portfolio matrix" },
+                { href: CMUN3_PATH, label: "All committees" },
+                ...COMMITTEES.map((c) => ({ href: committeePath(c), label: c.shortName })),
+            ],
         },
         // { href: "/status", label: "My Status" }, // hidden for now — delegate portal to be released later
         { href: "/commnew", label: "Committees" },
@@ -108,10 +119,11 @@ const Header = ({ theme = 'default' }) => {
     };
 
     const isActive = (href) => {
-        if (href === '/') {
+        // Exact match, or every committee page would also highlight "All committees".
+        if (href === '/' || href === CMUN3_PATH) {
             return router.pathname === href;
         }
-        return router.pathname.startsWith(href);
+        return router.pathname.startsWith(href) || router.asPath.split(/[?#]/)[0] === href;
     };
 
     const getNavTextColor = (isMobile = false) => {
@@ -120,7 +132,9 @@ const Header = ({ theme = 'default' }) => {
 
     const getMobileButtonColor = () => 'text-ink';
 
-    const renderNavItem = (item, isMobile = false) => {
+    // `alignRight` opens a dropdown leftwards from the item's right edge, so menus left of the
+    // logo don't run underneath it.
+    const renderNavItem = (item, isMobile = false, alignRight = false) => {
         const active = isActive(item.href);
 
         if (item.dropdown) {
@@ -145,13 +159,13 @@ const Header = ({ theme = 'default' }) => {
                     <AnimatePresence>
                         {((isMobile && mobileEventsOpen === item.label) || (!isMobile && activeDropdown === item.label)) && (
                             <motion.div
-                                className={`${isMobile ? 'w-full' : 'absolute left-0 mt-2 w-48'} rounded-md shadow-lg`}
+                                className={`${isMobile ? 'w-full' : `absolute ${alignRight ? 'right-0' : 'left-0'} z-10 mt-2 w-48`} shadow-lg`}
                                 variants={dropdownVariants}
                                 initial="hidden"
                                 animate="visible"
                                 exit="hidden"
                             >
-                                <div className={`rounded-md ${isMobile ? 'bg-red-100' : 'bg-red-900'} shadow-md`}>
+                                <div className={`${isMobile ? 'bg-red-100' : 'bg-red-900'} shadow-md`}>
                                     <div className="py-1" role="menu" aria-orientation="vertical">
                                         {item.dropdown.map((subItem) => (
                                             <Link
@@ -200,7 +214,7 @@ const Header = ({ theme = 'default' }) => {
             >
                 <div className="container mx-auto px-4 py-3 flex justify-between items-center">
                     <nav className={`hidden lg:flex ${theme === 'red' ? 'space-x-8 xl:space-x-12' : 'space-x-12 xl:space-x-16'} flex-1 justify-end`}>
-                        {leftNavItems.map((item) => <React.Fragment key={item.label}>{renderNavItem(item)}</React.Fragment>)}
+                        {leftNavItems.map((item) => <React.Fragment key={item.label}>{renderNavItem(item, false, true)}</React.Fragment>)}
                     </nav>
 
                     <Link href="/" className="flex items-center mx-4 sm:mx-8 group" aria-label="Conventus — home">
@@ -239,19 +253,20 @@ const Header = ({ theme = 'default' }) => {
                         animate="open"
                         exit="closed"
                     >
-                        <div className="flex flex-col h-full justify-center items-center relative p-8">
+                        {/* my-auto centres the links but, unlike justify-center, lets a tall menu scroll. */}
+                        <div className="flex flex-col h-full items-center overflow-y-auto px-8 py-14">
                             <motion.button
-                                className="absolute top-4 right-4 text-red-600 hover:text-red-400"
+                                className="absolute top-4 right-4 z-10 text-red-600 hover:text-red-400"
                                 onClick={() => setIsOpen(false)}
                                 whileHover={{ scale: 1.1 }}
                                 whileTap={{ scale: 0.9 }}
                             >
                                 <X size={24} />
                             </motion.button>
-                            <div className="w-full space-y-6">
+                            <div className="w-full space-y-6 my-auto">
                                 {navItems.map((item, index) => (
                                     <motion.div
-                                        key={item.href}
+                                        key={item.label}
                                         variants={itemVariants}
                                         custom={index}
                                         className="w-full"

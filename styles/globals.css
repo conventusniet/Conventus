@@ -135,6 +135,15 @@ h6 {
   animation: marquee 20s linear infinite;
 }
 
+/* CMUN 3.0 motion. Apply only through motion-safe: classes, so reduced motion gets none. */
+@keyframes cmun-rise {
+  from { opacity: 0; transform: translateY(28px); }
+}
+/* Photo strips (components/PhotoMarquee.js): the row holds its photos twice, so half a turn loops. */
+@keyframes cmun-marquee {
+  to { transform: translateX(-50%); }
+}
+
 /* Focus-visible custom outline for keyboard navigation */
 *:focus {
   outline: none;
