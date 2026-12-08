@@ -1,6 +1,6 @@
 # CMUN 3.0 Registration: Setup
 
-Registration for every committee is on **one page, `/cmun-3/register`** (linked from the **CMUN 3.0** menu, the front page `/cmun-3`, and the register button on each committee page). It is open to school and college students, and CMUN 3.0 runs on 20–21 February 2027. A registrant lists up to three committees in order of preference and types one portfolio preference in each from the portfolio matrix, as on the CMUN Connect form. The committee pages under `/cmun-3/` (`disec`, `unhrc`, `uncsw`, `aippm`, `ipl`) describe each committee; their register buttons open `/cmun-3/register?committee=<slug>`, which puts that committee first.
+Registration for every committee is on **one page, `/cmun-3/register`** (linked from the **CMUN 3.0** menu, the front page `/cmun-3`, and the register button on each committee page). CMUN 3.0 runs on 20th–21st February 2027. A registrant lists up to three committee preferences (a committee may be selected more than once with different portfolio preferences) and types one portfolio preference in each from the portfolio matrix, as on the CMUN Connect form. The committee pages under `/cmun-3/` (`disec`, `unhrc`, `uncsw`, `aippm`, `international-press`, `ipl`) describe each committee; their register buttons open `/cmun-3/register?committee=<slug>`, which puts that committee first.
 
 Each registrant **verifies their email with a 6-digit code** (sent by Brevo from noreply@conventusmun.com, as CMUN Connect did), **pays on a Razorpay payment page**, and **uploads a screenshot of the payment confirmation**. On submit, `pages/api/cmun3/register.js` checks the verified email, works out the fee, and forwards everything to a **Google Apps Script web app**. The script saves the screenshot to a **private Google Drive folder** and appends one row to the `Registrations` tab of a **Google Sheet**. The site stores nothing itself. Payments are checked by hand against the screenshots; there is no Razorpay API integration.
 
@@ -8,16 +8,21 @@ Each registrant **verifies their email with a 6-digit code** (sent by Brevo from
 
 ## Fees
 
-The fee follows the registrant's **verified** email:
+For the delegate committees the fee follows the registrant's **verified** email. International Press is flat:
 
 | Email | Fee | Razorpay page |
 |---|---|---|
 | verified `@niet.co.in` | ₹799 | https://axisbpayments.razorpay.com/pl_U6HZbOj5TmFQw0/view (short link rzp.io/rzp/m1ZpXPX) |
 | any other address (other colleges, school students) | ₹1199 | https://axisbpayments.razorpay.com/pl_U6HdvhI3uwicNi/view (short link rzp.io/rzp/qCXmezpk) |
+| **International Press, any address** | ₹799 | the same page as the NIET fee |
+
+International Press is a **separate track**: it cannot be ranked with delegate committees (the form and the API both refuse), so every press applicant pays ₹799 and nobody can use it to get a cheaper delegate seat. Its payments arrive on the same Razorpay page as NIET ones, so tell them apart by `Fee Category` (`press`) in the Sheet.
 
 The site links straight to the payment pages, not the rzp.io short links: the short-link service has refused some visitors with "403 Forbidden".
 
 The form shows the fee and the matching "Pay" button only after the email is verified and a first choice is made. The Sheet records the fee the site asked for in `Fee (INR)` and `Fee Category`, so compare that with the amount on the screenshot. Fees and links are `FEES` in `lib/cmun3-config.js`.
+
+The site deliberately shows each person only their own amount: no "NIET" or "outside NIET" labels and no list of fees, and the chatbot does not quote amounts. The table above is for the team.
 
 IPL Auction is marked **coming soon** (`comingSoon: true` in `lib/cmun3-config.js`): it is listed but cannot be chosen, and its page says registration opens soon. Delete that line to open it.
 
@@ -27,9 +32,9 @@ IPL Auction is marked **coming soon** (`comingSoon: true` in `lib/cmun3-config.j
 |---|---|
 | Full name, WhatsApp number | yes |
 | Email, verified with a 6-digit code | yes |
-| School or college, class or year, city, state | yes |
-| Course or stream | optional |
-| Committee preferences 1 to 3, chosen from a dropdown | first preference yes; second and third optional |
+| Institute, Year/Grade, city, state | yes |
+| Course/Stream | optional |
+| Committee preferences 1 to 3, chosen from a dropdown (same committee may be chosen more than once) | first preference yes; second and third optional |
 | One portfolio in each chosen committee, typed in from the portfolio matrix | yes, for every committee chosen |
 | MUN experience, typed in | yes |
 | Past conferences and awards | optional |
@@ -44,15 +49,16 @@ A committee's extra questions appear only when it is one of the registrant's cho
 |---|---|---|
 | DISEC, UNHRC, UNCSW | a country | none |
 | AIPPM | a political leader | none |
+| International Press | a news organisation (not in the matrix yet; typed freely) | press role (required); work sample link and equipment (optional) |
 | IPL Auction | a franchise, one delegate each | how closely they follow the IPL (required); squad strategy (optional) |
-
-International Press is not on this form for now: it is getting its own page. Its details are kept as `INTERNATIONAL_PRESS` in `lib/cmun3-config.js`.
 
 **One registration per person's inbox.** Matching ignores capitals and a `+tag`, and for Gmail the dots too, so `name+2@niet.co.in` and `n.ame@gmail.com` count as `name@niet.co.in` and `name@gmail.com`. The check runs twice: right after the email code is verified (so a registered person is stopped before paying again), and again inside the script's lock when the registration is saved (the check that actually guarantees it). Someone who uses two genuinely different email addresses can still register twice; the team would spot that by name or WhatsApp number.
 
 ## 1. Create the Sheet and the script
 
-> **Already pasted an earlier version of this script** (one tab per committee, IDs like `C3-DISEC-001`)? Replace all of it with the one below and deploy a new version (step 2). Delete any old per-committee test tabs; the new script writes only to `Registrations`.
+> **Adding International Press to a script that is already deployed:** paste the script below over it and deploy a new version (step 2) **before** the website change goes live. The older script refuses `IP` registrations, after the applicant has already paid. The new script still accepts everything the older site sends.
+
+> **Already pasted an earlier version of this script** (one tab per committee, IDs like `C3-DISEC-001`)? Replace all of it with the one below and deploy a new version (step 2). Existing tabs and rows can stay: pasting a new script changes no data, and it writes only to `Registrations`.
 
 1. Create a new, empty Google Sheet (for example "CMUN 3.0 Registrations"). Set **File → Settings → Time zone** to India.
 2. In the Sheet: **Extensions → Apps Script**. Delete the boilerplate and paste:
@@ -61,8 +67,8 @@ International Press is not on this form for now: it is getting its own page. Its
 // CMUN 3.0: saves the payment screenshot to Drive and appends one row per registration to the
 // "Registrations" tab. Each registration lists 1 to 3 committees, with one portfolio in each.
 var TAB = 'Registrations';
-var COMMITTEES = ['DISEC', 'UNHRC', 'UNCSW', 'AIPPM', 'IPL'];
-var FEE_CATEGORIES = ['niet', 'external'];
+var COMMITTEES = ['DISEC', 'UNHRC', 'UNCSW', 'AIPPM', 'IP', 'IPL'];
+var FEE_CATEGORIES = ['niet', 'external', 'press'];
 var MAX_CHOICES = 3;
 var MAX_BODY = 4500000; // the website caps screenshots at 3.5 million characters
 var FOLDER_NAME = 'CMUN 3.0 Payment Screenshots';
@@ -87,6 +93,8 @@ function doPost(e) {
     if (!secret || secret.length < 32 || body.secret !== secret) {
       return json_({ error: 'unauthorized' });
     }
+    // Read-only: shows which committees and fees the deployed version accepts.
+    if (body.action === 'version') return json_({ ok: true, committees: COMMITTEES, feeCategories: FEE_CATEGORIES });
     if (body.action === 'check') return check_(body, props);
     if (body.action !== 'register') return json_({ error: 'unknown action' });
     if (!valid_(body)) return json_({ error: 'invalid registration' });
@@ -250,14 +258,12 @@ function valid_(b) {
       !/^data:image\/(jpeg|png|webp);base64,/.test(b.screenshot)) return false;
   var c = b.choices;
   if (!Array.isArray(c) || c.length < 1 || c.length > MAX_CHOICES) return false;
-  var seen = [];
   for (var i = 0; i < c.length; i++) {
     var choice = c[i];
     if (!choice || typeof choice !== 'object' || COMMITTEES.indexOf(choice.committee) === -1 ||
-        seen.indexOf(choice.committee) !== -1 || !str_(choice.portfolio, 100) || !choice.portfolio.trim()) {
+        !str_(choice.portfolio, 100) || !choice.portfolio.trim()) {
       return false;
     }
-    seen.push(choice.committee);
   }
   var d = b.details;
   if (!d || typeof d !== 'object' || Array.isArray(d) || Object.keys(d).length > 10) return false;
@@ -291,7 +297,7 @@ function json_(o) {
 }
 ```
 
-> The `Registrations` tab is created on the first registration. `Payment Status` starts as "To verify": change it to Verified (or anything else) as the team checks each screenshot; the script never touches it again. `Payment Screenshot` holds a link to the image in Drive, or "UPLOAD FAILED…" if Drive refused it (the registrant is then asked to email it). Extra-question columns (IPL Following, Auction Strategy) are added the first time someone chooses that committee. To see where people are registering from, filter or pivot on `City` and `State`. You can add columns such as "Allotted Committee" and "Allotted Portfolio" anywhere, but don't rename the headers the script created. To see everyone who wants a committee, filter `Committee 1`, `Committee 2` and `Committee 3`.
+> The `Registrations` tab is created on the first registration. `Payment Status` starts as "To verify": change it to Verified (or anything else) as the team checks each screenshot; the script never touches it again. `Payment Screenshot` holds a link to the image in Drive, or "UPLOAD FAILED…" if Drive refused it (the registrant is then asked to email it). Extra-question columns (Press Role, Work Sample Link, Equipment, IPL Following, Auction Strategy) are added the first time someone chooses that committee. To see where people are registering from, filter or pivot on `City` and `State`. You can add columns such as "Allotted Committee" and "Allotted Portfolio" anywhere, but don't rename the headers the script created. To see everyone who wants a committee, filter `Committee 1`, `Committee 2` and `Committee 3`.
 
 3. In **Project Settings → Script Properties**, add:
    - `SHEET_ID`: the part between `/d/` and `/edit` in the Sheet URL.
@@ -331,8 +337,10 @@ Everything below is in `lib/cmun3-config.js` (no secrets, committed):
 | `COMMITTEES[].heroLine` | the sentence under the page title |
 | `COMMITTEES[].questions` | extra questions; `column` is the Sheet heading. `name` and `column` must be unique across all committees |
 | `PREFERENCE_COUNT`, `MIN_PREFERENCES` | how many committees a registrant may rank (3) and must rank (1). Above 3 also needs `PREFERENCE_LABELS` and `MAX_CHOICES`/`BASE_HEADERS` in the Apps Script |
-| `FEES` | the three fees, their labels and Razorpay payment-page links |
-| `COMMITTEES[].feeCategory` | a flat fee for a committee when it is the first choice (none uses one now) |
+| `FEES` | the three fees and their Razorpay payment-page links |
+| `CONTACTS` | the names and numbers under "Get in touch" on the registration page |
+| `COMMITTEES[].feeCategory` | a flat fee for a committee, which then cannot be ranked with differently priced ones (International Press uses `press`) |
+| `COMMITTEES[].inMatrix` | `false` for a committee with no tab in the matrix (International Press for now) |
 | `COMMITTEES[].comingSoon` | `true` lists a committee but keeps it out of registration (IPL for now) |
 | `CMUN3_OPEN` | `false` closes registrations (pages show a notice, API returns 410) |
 | `CMUN3_DATE`, `CMUN3_VENUE`, `CMUN3_ELIGIBILITY` | shown in the page headers; the venue reads "To be announced" while empty |

@@ -49,8 +49,9 @@ const Welcome = () => {
                     A forum for aspiring diplomats — debate, negotiation, and global discourse at NIET, Greater Noida.
                 </p>
 
-                <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
-                    <Link href="/cmun-connect" className="btn-primary">View CMUN Connect</Link>
+                <div className="mt-10 flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-4">
+                    <Link href="/cmun-3/register" className="btn-primary">Register Now</Link>
+                    <Link href="/cmun-3" className="btn-ghost-light">CMUN 3.0</Link>
                     <Link href="/aboutus" className="btn-ghost-light">Explore the Society</Link>
                 </div>
             </div>

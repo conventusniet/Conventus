@@ -2,7 +2,7 @@
 // it on, and the confirmation screenshot the team checks by hand.
 import { useRef, useState } from 'react';
 import { ArrowUpRight, Upload, X } from 'lucide-react';
-import { FEES, LIMITS, MAX_SCREENSHOT_CHARS, NIET_EMAIL_DOMAIN } from '../lib/cmun3-config';
+import { LIMITS, MAX_SCREENSHOT_CHARS } from '../lib/cmun3-config';
 import { Field, FieldError, Label } from './cmun3Fields';
 const ACCEPTED = /^image\/(png|jpe?g|webp)$/;
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
@@ -83,15 +83,11 @@ export default function PaymentSection({ fee, locked, screenshot, onScreenshot, 
           <div>
             <p className="eyebrow text-[11px] font-bold text-ink-700">Registration fee</p>
             <p className="mt-1 font-serif-display text-4xl font-bold text-primary">{amount}</p>
-            <p className="mt-0.5 text-xs font-semibold text-ink-700">{fee.label}</p>
           </div>
           <a href={fee.link} target="_blank" rel="noopener noreferrer" className="btn-primary">
             Pay {amount} on Razorpay <ArrowUpRight size={16} aria-hidden="true" />
           </a>
         </div>
-        {fee.category === 'external' && (
-          <p className="mt-2 text-xs text-ink-700">NIET students pay ₹{FEES.niet.amount} with a verified @{NIET_EMAIL_DOMAIN} email.</p>
-        )}
       </div>
 
       <div>

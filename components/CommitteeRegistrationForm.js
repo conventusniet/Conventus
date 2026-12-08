@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { AlertCircle, ArrowRight, ArrowUpRight, CheckCircle } from 'lucide-react';
 import {
   CMUN3_NAME, CMUN3_PATH, COMMITTEES, LIMITS, MATRIX_PATH, MIN_PREFERENCES, PORTFOLIO_MAX, PREFERENCE_COUNT,
-  PREFERENCE_LABELS, SUPPORT_EMAIL, feeFor, getOpenCommittee, readRegistration, validateRegistration,
+  PREFERENCE_LABELS, SEPARATE_TRACK_NOTE, SUPPORT_EMAIL, canRankTogether, feeFor, getOpenCommittee, readRegistration,
+  validateRegistration,
 } from '../lib/cmun3-config';
 import EmailVerification from './EmailVerification';
 import PaymentSection from './PaymentSection';
@@ -18,8 +19,8 @@ const blankPreferences = () => Array(PREFERENCE_COUNT).fill('');
 const emptyForm = () => ({
   name: '', email: '', phone: '', institution: '', year: '', course: '', city: '', state: '',
   experience: '', pastConferences: '',
-  // The portfolio chosen in each committee, kept if a committee is swapped out and back in.
-  committees: blankPreferences(), portfolios: {},
+  // One committee and portfolio slot per preference.
+  committees: blankPreferences(), portfolios: blankPreferences(),
   answers: {}, paymentId: '', website: '',
   // From verify-otp: the address it proves, and the token the API checks.
   verification: { email: '', token: '' },
@@ -33,10 +34,30 @@ const isVerified = (form) => Boolean(form.verification.token) && form.verificati
 // What the API receives: the form's state in the shape readRegistration expects.
 const toPayload = (form, screenshot) => ({
   ...form,
-  choices: form.committees.filter(Boolean).map((slug) => ({ committee: slug, portfolio: form.portfolios[slug] || '' })),
+  choices: form.committees
+    .map((slug, i) => ({ committee: slug, portfolio: form.portfolios[i] || '' }))
+    .filter((choice) => Boolean(choice.committee)),
   verifiedToken: form.verification.token,
   screenshot,
 });
+
+// Maps `portfolio-<choiceIndex>` validation keys back to the form slot index (0..2) in case a
+// registrant left an earlier optional slot blank.
+const remapPortfolioErrors = (found, committees) => {
+  if (!found || typeof found !== 'object') return {};
+  const slotMap = committees.map((slug, slot) => (slug ? slot : -1)).filter((slot) => slot !== -1);
+  const mapped = {};
+  for (const [key, value] of Object.entries(found)) {
+    const match = /^portfolio-(\d+)$/.exec(key);
+    if (match) {
+      const slot = slotMap[Number(match[1])];
+      mapped[slot !== undefined ? `portfolio-${slot}` : key] = value;
+    } else {
+      mapped[key] = value;
+    }
+  }
+  return mapped;
+};
 
 // "DISEC: Disarmament and International Security Committee", or just the name when it is short.
 const committeeOption = (c) => `${c.fullName === c.shortName ? c.shortName : `${c.shortName}: ${c.fullName}`}${c.comingSoon ? ' (coming soon)' : ''}`;
@@ -54,10 +75,13 @@ function Section({ id, eyebrow, title, first, children }) {
 function Preference({ index, form, errors, onCommittee, onPortfolio, onAnswer }) {
   const slug = form.committees[index];
   const committee = getOpenCommittee(slug);
+  const first = getOpenCommittee(form.committees[0]);
   const required = index < MIN_PREFERENCES;
   // The first select carries the "committees" error key, so a missing first choice focuses it.
   const committeeId = index === 0 ? 'committees' : `committee-${index + 1}`;
-  const portfolioId = committee ? `portfolio-${committee.slug}` : `portfolio-none-${index + 1}`;
+  const portfolioId = `portfolio-${index}`;
+  // Ask a committee's extra questions only once even if the registrant ranks it more than once.
+  const isFirstForCommittee = Boolean(slug) && form.committees.indexOf(slug) === index;
 
   return (
     <div className="grid gap-5 border border-ink/10 bg-paper/40 p-4 sm:grid-cols-2 sm:p-5">
@@ -65,7 +89,7 @@ function Preference({ index, form, errors, onCommittee, onPortfolio, onAnswer })
         <select value={slug} onChange={(e) => onCommittee(index, e.target.value)}>
           <option value="">Select</option>
           {COMMITTEES.map((c) => (
-            <option key={c.slug} value={c.slug} disabled={c.comingSoon || (c.slug !== slug && form.committees.includes(c.slug))}>
+            <option key={c.slug} value={c.slug} disabled={c.comingSoon || (index > 0 && Boolean(first) && !canRankTogether(first, c))}>
               {committeeOption(c)}
             </option>
           ))}
@@ -80,16 +104,20 @@ function Preference({ index, form, errors, onCommittee, onPortfolio, onAnswer })
         <input
           type="text"
           maxLength={PORTFOLIO_MAX}
-          placeholder={committee ? `A ${committee.portfolioNoun} from the matrix` : 'Pick a committee'}
-          value={committee ? form.portfolios[committee.slug] || '' : ''}
-          onChange={(e) => onPortfolio(committee.slug, e.target.value)}
+          placeholder={
+            !committee ? 'Pick a committee'
+              : committee.inMatrix === false ? `e.g., ${committee.portfolios[0]}`
+                : `A ${committee.portfolioNoun} from the matrix`
+          }
+          value={committee ? form.portfolios[index] || '' : ''}
+          onChange={(e) => onPortfolio(index, e.target.value)}
           disabled={!committee}
         />
       </Field>
-      {committee?.questions.map((q) => {
+      {isFirstForCommittee && committee?.questions.map((q) => {
         const props = { value: form.answers[q.name] || '', onChange: (e) => onAnswer(q.name, e.target.value) };
         return (
-          <Field key={q.name} id={q.name} label={q.label} required={q.required} error={errors[q.name]} className="sm:col-span-2">
+          <Field key={q.name} id={q.name} label={q.label} required={q.required} help={q.help} error={errors[q.name]} className="sm:col-span-2">
             {q.type === 'select' ? (
               <select {...props}>
                 <option value="">Select</option>
@@ -126,11 +154,19 @@ export default function CommitteeRegistrationForm({ firstChoice }) {
       if (saved && typeof saved === 'object') {
         const base = emptyForm();
         const list = Array.isArray(saved.committees) ? saved.committees : [];
+        const savedPortfolios = Array.isArray(saved.portfolios)
+          ? base.portfolios.map((_, i) => (typeof saved.portfolios[i] === 'string' ? saved.portfolios[i] : ''))
+          : base.committees.map((_, i) => (
+              saved.portfolios && typeof saved.portfolios === 'object' && typeof list[i] === 'string' && typeof saved.portfolios[list[i]] === 'string'
+                ? saved.portfolios[list[i]]
+                : ''
+            ));
         setForm({
           ...base,
           ...saved,
           // A committee may have closed (or not opened) since this was saved.
           committees: base.committees.map((_, i) => (getOpenCommittee(list[i]) ? list[i] : '')),
+          portfolios: savedPortfolios,
           verification: { ...base.verification, ...saved.verification },
           website: '',
         });
@@ -181,13 +217,27 @@ export default function CommitteeRegistrationForm({ firstChoice }) {
   };
 
   const setCommittee = (index, slug) => {
-    setForm((prev) => ({ ...prev, committees: prev.committees.map((s, i) => (i === index ? slug : s)) }));
+    setForm((prev) => {
+      const committees = prev.committees.map((s, i) => (i === index ? slug : s));
+      // A new first choice empties any later preference that cannot be ranked with it.
+      const first = getOpenCommittee(committees[0]);
+      const dropped = committees.map((s) => {
+        const other = getOpenCommittee(s);
+        return Boolean(first && other) && !canRankTogether(first, other);
+      });
+      return {
+        ...prev,
+        committees: committees.map((s, i) => (dropped[i] ? '' : s)),
+        portfolios: prev.portfolios.map((p, i) => (dropped[i] ? '' : p)),
+      };
+    });
     clearError('committees');
+    clearError(`portfolio-${index}`);
   };
 
-  const setPortfolio = (slug, portfolio) => {
-    setForm((prev) => ({ ...prev, portfolios: { ...prev.portfolios, [slug]: portfolio } }));
-    clearError(`portfolio-${slug}`);
+  const setPortfolio = (index, portfolio) => {
+    setForm((prev) => ({ ...prev, portfolios: prev.portfolios.map((p, i) => (i === index ? portfolio : p)) }));
+    clearError(`portfolio-${index}`);
   };
 
   const setAnswer = (name, value) => {
@@ -219,7 +269,7 @@ export default function CommitteeRegistrationForm({ firstChoice }) {
     event.preventDefault();
     setSubmitError('');
     const payload = toPayload(form, screenshot);
-    const found = validateRegistration(readRegistration(payload));
+    const found = remapPortfolioErrors(validateRegistration(readRegistration(payload)), form.committees);
     if (!found.email && !isVerified(form)) found.email = 'Please verify your email with the code we send you.';
     if (!found.committees && !form.committees[0]) found.committees = 'Please choose your first committee preference.';
     if (!screenshot) found.screenshot = 'Please upload the screenshot of your payment confirmation.';
@@ -238,7 +288,7 @@ export default function CommitteeRegistrationForm({ firstChoice }) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         // A field the server rejected (an expired verification, say) is shown on that field.
-        if (data.errors && typeof data.errors === 'object') setErrors(data.errors);
+        if (data.errors && typeof data.errors === 'object') setErrors(remapPortfolioErrors(data.errors, form.committees));
         if (res.status === 401) setForm((prev) => ({ ...prev, verification: { email: '', token: '' } }));
         throw new Error(data.error || 'Submission failed. Please try again.');
       }
@@ -254,7 +304,9 @@ export default function CommitteeRegistrationForm({ firstChoice }) {
     }
   };
 
-  const chosen = form.committees.map(getOpenCommittee).filter(Boolean);
+  const activeChoices = form.committees
+    .map((slug, i) => ({ committee: getOpenCommittee(slug), portfolio: form.portfolios[i] || '' }))
+    .filter((item) => Boolean(item.committee));
   const first = getOpenCommittee(form.committees[0]);
   const verified = isVerified(form);
   const fee = verified && first ? feeFor(form.email, first) : null;
@@ -283,13 +335,13 @@ export default function CommitteeRegistrationForm({ firstChoice }) {
           {fee && (
             <div className="flex justify-between gap-4 py-3">
               <dt className="text-ink-700">Fee</dt>
-              <dd className="text-right">₹{fee.amount.toLocaleString('en-IN')}, {fee.label}</dd>
+              <dd className="text-right">₹{fee.amount.toLocaleString('en-IN')}</dd>
             </div>
           )}
-          {chosen.map((committee, i) => (
-            <div key={committee.slug} className="flex justify-between gap-4 py-3">
+          {activeChoices.map(({ committee, portfolio }, i) => (
+            <div key={`${committee.slug}-${i}`} className="flex justify-between gap-4 py-3">
               <dt className="text-ink-700">{PREFERENCE_LABELS[i]}</dt>
-              <dd className="text-right">{committee.shortName}, {form.portfolios[committee.slug]}</dd>
+              <dd className="text-right">{committee.shortName}, {portfolio}</dd>
             </div>
           ))}
         </dl>
@@ -322,14 +374,14 @@ export default function CommitteeRegistrationForm({ firstChoice }) {
           <Field id="phone" label="WhatsApp number" required error={errors.phone}>
             <input type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="next" maxLength={LIMITS.phone} placeholder="10-digit mobile number" value={form.phone} onChange={handleChange} />
           </Field>
-          <Field id="institution" label="School or college" required error={errors.institution}>
+          <Field id="institution" label="Institute" required error={errors.institution}>
             <input type="text" autoComplete="organization" enterKeyHint="next" maxLength={LIMITS.institution} placeholder="e.g., NIET, Greater Noida" value={form.institution} onChange={handleChange} />
           </Field>
-          <Field id="year" label="Class or year" required error={errors.year}>
-            <input type="text" enterKeyHint="next" maxLength={LIMITS.year} placeholder="e.g., Class 11 or 2nd year" value={form.year} onChange={handleChange} />
+          <Field id="year" label="Year/Grade" required error={errors.year}>
+            <input type="text" enterKeyHint="next" maxLength={LIMITS.year} placeholder="e.g., 2nd year / Grade 11" value={form.year} onChange={handleChange} />
           </Field>
-          <Field id="course" label="Course or stream" error={errors.course}>
-            <input type="text" enterKeyHint="next" maxLength={LIMITS.course} placeholder="e.g., B.Tech CSE or Science" value={form.course} onChange={handleChange} />
+          <Field id="course" label="Course/Stream" error={errors.course}>
+            <input type="text" enterKeyHint="next" maxLength={LIMITS.course} placeholder="e.g., B.Tech CSE / Science" value={form.course} onChange={handleChange} />
           </Field>
           <Field id="city" label="City" required error={errors.city}>
             <input type="text" autoComplete="address-level2" autoCapitalize="words" enterKeyHint="next" maxLength={LIMITS.city} placeholder="e.g., Greater Noida" value={form.city} onChange={handleChange} />
@@ -345,6 +397,7 @@ export default function CommitteeRegistrationForm({ firstChoice }) {
         <Link href={MATRIX_PATH} target="_blank" rel="noopener" className="btn-ghost mb-5">
           View the portfolio matrix <ArrowUpRight size={16} aria-hidden="true" />
         </Link>
+        <p className="mb-4 text-xs text-ink-700">{SEPARATE_TRACK_NOTE}</p>
         <div className="space-y-4">
           {form.committees.map((_, i) => (
             <Preference key={i} index={i} form={form} errors={errors} onCommittee={setCommittee} onPortfolio={setPortfolio} onAnswer={setAnswer} />

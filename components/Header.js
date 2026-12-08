@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Menu, ChevronDown, ChevronRight } from 'lucide-react';
-import { CMUN3_NAME, CMUN3_PATH, COMMITTEES, MATRIX_PATH, REGISTER_PATH, committeePath } from '../lib/cmun3-config';
+import { CMUN3_NAME, CMUN3_PATH, COMMITTEES, REGISTER_PATH, committeePath } from '../lib/cmun3-config';
 
 const Header = ({ theme = 'default' }) => {
     const [isOpen, setIsOpen] = useState(false);
@@ -39,7 +39,6 @@ const Header = ({ theme = 'default' }) => {
             label: CMUN3_NAME,
             dropdown: [
                 { href: REGISTER_PATH, label: "Register" },
-                { href: MATRIX_PATH, label: "Portfolio matrix" },
                 { href: CMUN3_PATH, label: "All committees" },
                 ...COMMITTEES.map((c) => ({ href: committeePath(c), label: c.shortName })),
             ],

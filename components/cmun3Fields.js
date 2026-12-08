@@ -30,15 +30,16 @@ export function FieldError({ id, children }) {
 
 // A labelled input, select or textarea. The child keeps its own props; this adds the id, name,
 // look and accessibility attributes.
-export function Field({ id, label, required, error, className = '', children }) {
+export function Field({ id, label, required, error, help, className = '', children }) {
   const isSelect = children.type === 'select';
+  const describedBy = [help ? `${id}-help` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined;
   const control = React.cloneElement(children, {
     id,
     name: children.props.name ?? id,
     className: `${inputClass(error)} ${isSelect ? 'cursor-pointer appearance-none pr-10' : ''} ${children.type === 'textarea' ? 'resize-y' : ''}`,
     'aria-required': required || undefined,
     'aria-invalid': error ? true : undefined,
-    'aria-describedby': error ? `${id}-error` : undefined,
+    'aria-describedby': describedBy,
   });
   return (
     <div className={className}>
@@ -47,6 +48,7 @@ export function Field({ id, label, required, error, className = '', children }) 
         {control}
         {isSelect && <ChevronDown aria-hidden="true" size={18} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-500" />}
       </div>
+      {help && <p id={`${id}-help`} className="mt-1 text-xs text-ink-500">{help}</p>}
       <FieldError id={`${id}-error`}>{error}</FieldError>
     </div>
   );
