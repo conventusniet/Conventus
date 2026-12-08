@@ -12,7 +12,7 @@ import PhotoMarquee from '../../components/PhotoMarquee';
 import { MOMENTS, PHOTOS } from '../../components/cmun3Theme';
 import { Reveal } from '../../components/cmun3Motion';
 import {
-  CMUN3_DATE, CMUN3_ELIGIBILITY, CMUN3_NAME, CMUN3_OPEN, CMUN3_VENUE, COMMITTEES, FEES, MATRIX_PATH, PREFERENCE_COUNT, REGISTER_PATH,
+  CMUN3_DATE, CMUN3_NAME, CMUN3_OPEN, CMUN3_VENUE, COMMITTEES, MATRIX_PATH, PREFERENCE_COUNT, REGISTER_PATH,
   committeePath,
 } from '../../lib/cmun3-config';
 
@@ -20,8 +20,8 @@ const HERO_PHOTO = { src: '/images/mun2.0/gallery/day2-27.webp', position: '50% 
 
 const STEPS = [
   { title: 'Choose your committees', text: `Up to ${PREFERENCE_COUNT} committees in order of preference, with a portfolio from the matrix in each.` },
-  { title: 'Verify your email', text: `We email you a code. NIET students use their NIET email for the ₹${FEES.niet.amount} fee.` },
-  { title: 'Pay and upload', text: `Pay on Razorpay (₹${FEES.niet.amount} NIET, ₹${FEES.external.amount.toLocaleString('en-IN')} others) and upload the screenshot.` },
+  { title: 'Verify your email', text: 'We email you a code to confirm your address.' },
+  { title: 'Pay and upload', text: 'Pay the fee shown on the form through Razorpay and upload the screenshot.' },
   { title: 'Get your allotment', text: 'The team verifies your payment and contacts you with your committee and portfolio.' },
 ];
 
@@ -58,7 +58,7 @@ export default function CMUN3Home() {
       <main className="min-h-screen overflow-x-clip bg-paper pt-[81px] font-sans text-ink lg:pt-[88px]">
         <Cmun3Hero photo={HERO_PHOTO} eyebrow="Conventus MUN presents" title={CMUN3_NAME} titleClass="whitespace-nowrap text-5xl sm:text-8xl">
           <p className="font-serif-display text-xl text-white/85 sm:text-2xl">{when}</p>
-          <p className="mt-2 text-sm text-white/70">Open to {CMUN3_ELIGIBILITY.toLowerCase()}</p>
+          <p className="mt-2 text-sm tracking-wide text-white/75">Negatio &bull; Solutio &bull; Actio</p>
           <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
             {CMUN3_OPEN && <Link href={REGISTER_PATH} className="btn-primary">Register now</Link>}
             <a href="#committees" className="btn-ghost-light">View committees</a>

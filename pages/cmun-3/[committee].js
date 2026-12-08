@@ -109,9 +109,11 @@ export default function CommitteePage({ slug }) {
               ))}
             </ul>
             <p className="mt-4 text-sm text-[color:var(--c-muted)]">{when}</p>
-            <Link href={MATRIX_PATH} className="btn-ghost mt-6">
-              View the portfolio matrix <ArrowRight size={16} aria-hidden="true" />
-            </Link>
+            {committee.inMatrix !== false && (
+              <Link href={MATRIX_PATH} className="btn-ghost mt-6">
+                View the portfolio matrix <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            )}
           </div>
 
           {photos.strip ? (
