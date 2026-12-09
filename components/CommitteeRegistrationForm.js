@@ -59,6 +59,23 @@ const remapPortfolioErrors = (found, committees) => {
   return mapped;
 };
 
+// Which later preferences must be emptied: a committee on a different fee track from the first
+// choice, or a committee without portfolios chosen again.
+const droppedSlots = (committees) => {
+  const first = getOpenCommittee(committees[0]);
+  return committees.map((slug, i) => {
+    const committee = getOpenCommittee(slug);
+    if (!committee) return false;
+    return (Boolean(first) && !canRankTogether(first, committee))
+      || (Boolean(committee.noPortfolio) && committees.indexOf(slug) < i);
+  });
+};
+
+// Whether anything can still be ranked after this first choice (nothing, after International Press).
+const hasLaterChoices = (first) => !first || COMMITTEES.some((c) => (
+  !c.comingSoon && canRankTogether(first, c) && !(c.noPortfolio && c.slug === first.slug)
+));
+
 // "DISEC: Disarmament and International Security Committee", or just the name when it is short.
 const committeeOption = (c) => `${c.fullName === c.shortName ? c.shortName : `${c.shortName}: ${c.fullName}`}${c.comingSoon ? ' (coming soon)' : ''}`;
 
@@ -89,31 +106,37 @@ function Preference({ index, form, errors, onCommittee, onPortfolio, onAnswer })
         <select value={slug} onChange={(e) => onCommittee(index, e.target.value)}>
           <option value="">Select</option>
           {COMMITTEES.map((c) => (
-            <option key={c.slug} value={c.slug} disabled={c.comingSoon || (index > 0 && Boolean(first) && !canRankTogether(first, c))}>
+            <option
+              key={c.slug}
+              value={c.slug}
+              disabled={
+                c.comingSoon
+                || (index > 0 && Boolean(first) && !canRankTogether(first, c))
+                || (Boolean(c.noPortfolio) && slug !== c.slug && form.committees.includes(c.slug))
+              }
+            >
               {committeeOption(c)}
             </option>
           ))}
         </select>
       </Field>
-      <Field
-        id={portfolioId}
-        label={committee ? committee.portfolioHeading : 'Portfolio preference'}
-        required={committee ? true : null}
-        error={committee ? errors[portfolioId] : undefined}
-      >
-        <input
-          type="text"
-          maxLength={PORTFOLIO_MAX}
-          placeholder={
-            !committee ? 'Pick a committee'
-              : committee.inMatrix === false ? `e.g., ${committee.portfolios[0]}`
-                : `A ${committee.portfolioNoun} from the matrix`
-          }
-          value={committee ? form.portfolios[index] || '' : ''}
-          onChange={(e) => onPortfolio(index, e.target.value)}
-          disabled={!committee}
-        />
-      </Field>
+      {!committee?.noPortfolio && (
+        <Field
+          id={portfolioId}
+          label={committee ? committee.portfolioHeading : 'Portfolio preference'}
+          required={committee ? true : null}
+          error={committee ? errors[portfolioId] : undefined}
+        >
+          <input
+            type="text"
+            maxLength={PORTFOLIO_MAX}
+            placeholder={committee ? `A ${committee.portfolioNoun} from the matrix` : 'Pick a committee'}
+            value={committee ? form.portfolios[index] || '' : ''}
+            onChange={(e) => onPortfolio(index, e.target.value)}
+            disabled={!committee}
+          />
+        </Field>
+      )}
       {isFirstForCommittee && committee?.questions.map((q) => {
         const props = { value: form.answers[q.name] || '', onChange: (e) => onAnswer(q.name, e.target.value) };
         return (
@@ -161,12 +184,15 @@ export default function CommitteeRegistrationForm({ firstChoice }) {
                 ? saved.portfolios[list[i]]
                 : ''
             ));
+        // A committee may have closed (or not opened) since this was saved, or saved choices may
+        // no longer be allowed together.
+        const openCommittees = base.committees.map((_, i) => (getOpenCommittee(list[i]) ? list[i] : ''));
+        const dropped = droppedSlots(openCommittees);
         setForm({
           ...base,
           ...saved,
-          // A committee may have closed (or not opened) since this was saved.
-          committees: base.committees.map((_, i) => (getOpenCommittee(list[i]) ? list[i] : '')),
-          portfolios: savedPortfolios,
+          committees: openCommittees.map((s, i) => (dropped[i] ? '' : s)),
+          portfolios: savedPortfolios.map((p, i) => (dropped[i] ? '' : p)),
           verification: { ...base.verification, ...saved.verification },
           website: '',
         });
@@ -220,11 +246,7 @@ export default function CommitteeRegistrationForm({ firstChoice }) {
     setForm((prev) => {
       const committees = prev.committees.map((s, i) => (i === index ? slug : s));
       // A new first choice empties any later preference that cannot be ranked with it.
-      const first = getOpenCommittee(committees[0]);
-      const dropped = committees.map((s) => {
-        const other = getOpenCommittee(s);
-        return Boolean(first && other) && !canRankTogether(first, other);
-      });
+      const dropped = droppedSlots(committees);
       return {
         ...prev,
         committees: committees.map((s, i) => (dropped[i] ? '' : s)),
@@ -305,7 +327,10 @@ export default function CommitteeRegistrationForm({ firstChoice }) {
   };
 
   const activeChoices = form.committees
-    .map((slug, i) => ({ committee: getOpenCommittee(slug), portfolio: form.portfolios[i] || '' }))
+    .map((slug, i) => {
+      const committee = getOpenCommittee(slug);
+      return { committee, portfolio: committee?.noPortfolio ? '' : form.portfolios[i] || '' };
+    })
     .filter((item) => Boolean(item.committee));
   const first = getOpenCommittee(form.committees[0]);
   const verified = isVerified(form);
@@ -341,7 +366,7 @@ export default function CommitteeRegistrationForm({ firstChoice }) {
           {activeChoices.map(({ committee, portfolio }, i) => (
             <div key={`${committee.slug}-${i}`} className="flex justify-between gap-4 py-3">
               <dt className="text-ink-700">{PREFERENCE_LABELS[i]}</dt>
-              <dd className="text-right">{committee.shortName}, {portfolio}</dd>
+              <dd className="text-right">{committee.shortName}{portfolio && `, ${portfolio}`}</dd>
             </div>
           ))}
         </dl>
@@ -399,7 +424,7 @@ export default function CommitteeRegistrationForm({ firstChoice }) {
         </Link>
         <p className="mb-4 text-xs text-ink-700">{SEPARATE_TRACK_NOTE}</p>
         <div className="space-y-4">
-          {form.committees.map((_, i) => (
+          {form.committees.slice(0, hasLaterChoices(first) ? PREFERENCE_COUNT : 1).map((_, i) => (
             <Preference key={i} index={i} form={form} errors={errors} onCommittee={setCommittee} onPortfolio={setPortfolio} onAnswer={setAnswer} />
           ))}
         </div>

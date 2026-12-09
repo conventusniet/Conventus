@@ -35,7 +35,7 @@ IPL Auction is marked **coming soon** (`comingSoon: true` in `lib/cmun3-config.j
 | Institute, Year/Grade, city, state | yes |
 | Course/Stream | optional |
 | Committee preferences 1 to 3, chosen from a dropdown (same committee may be chosen more than once) | first preference yes; second and third optional |
-| One portfolio in each chosen committee, typed in from the portfolio matrix | yes, for every committee chosen |
+| One portfolio in each chosen committee, typed in from the portfolio matrix (none for International Press) | yes, for every committee chosen that has portfolios |
 | MUN experience, typed in | yes |
 | Past conferences and awards | optional |
 | Screenshot of the Razorpay payment confirmation (PNG, JPG or WebP; re-encoded as JPEG in the browser) | yes |
@@ -49,7 +49,7 @@ A committee's extra questions appear only when it is one of the registrant's cho
 |---|---|---|
 | DISEC, UNHRC, UNCSW | a country | none |
 | AIPPM | a political leader | none |
-| International Press | a news organisation (not in the matrix yet; typed freely) | press role (required); work sample link and equipment (optional) |
+| International Press | not asked (the Sheet's `Portfolio` cell reads `N/A`); it can be chosen only once, so it is the only preference | press role (required); work sample link and equipment (optional) |
 | IPL Auction | a franchise, one delegate each | how closely they follow the IPL (required); squad strategy (optional) |
 
 **One registration per person's inbox.** Matching ignores capitals and a `+tag`, and for Gmail the dots too, so `name+2@niet.co.in` and `n.ame@gmail.com` count as `name@niet.co.in` and `name@gmail.com`. The check runs twice: right after the email code is verified (so a registered person is stopped before paying again), and again inside the script's lock when the registration is saved (the check that actually guarantees it). Someone who uses two genuinely different email addresses can still register twice; the team would spot that by name or WhatsApp number.
@@ -340,7 +340,7 @@ Everything below is in `lib/cmun3-config.js` (no secrets, committed):
 | `FEES` | the three fees and their Razorpay payment-page links |
 | `CONTACTS` | the names and numbers under "Get in touch" on the registration page |
 | `COMMITTEES[].feeCategory` | a flat fee for a committee, which then cannot be ranked with differently priced ones (International Press uses `press`) |
-| `COMMITTEES[].inMatrix` | `false` for a committee with no tab in the matrix (International Press for now) |
+| `COMMITTEES[].noPortfolio` | `true` for a committee that asks no portfolio and has no matrix tab (International Press); it can be chosen only once, and the Sheet gets `N/A` as its portfolio |
 | `COMMITTEES[].comingSoon` | `true` lists a committee but keeps it out of registration (IPL for now) |
 | `CMUN3_OPEN` | `false` closes registrations (pages show a notice, API returns 410) |
 | `CMUN3_DATE`, `CMUN3_VENUE`, `CMUN3_ELIGIBILITY` | shown in the page headers; the venue reads "To be announced" while empty |
@@ -357,7 +357,7 @@ The page `/cmun-3/matrix` (linked from the form, the committee pages and the CMU
 
 ## Photographs
 
-Committee pages reuse Conventus's own CMUN 2025 photos plus existing chamber images. The IPL Auction photo, `public/images/cmun-3/ipl-auction.jpg` (the IPL trophy and the IPL Auction logo), was supplied by the team; it is an official IPL image, so check you may use it before the site is promoted widely.
+Committee pages reuse Conventus's own CMUN 2025 photos plus existing chamber images. The International Press header, `public/images/cmun-3/international-press.webp`, was supplied by the team. The IPL Auction photo, `public/images/cmun-3/ipl-auction.jpg` (the IPL trophy and the IPL Auction logo), was supplied by the team; it is an official IPL image, so check you may use it before the site is promoted widely.
 
 ## Not handled
 

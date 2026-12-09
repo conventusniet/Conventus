@@ -76,8 +76,12 @@ export default async function handler(req, res) {
                 action: 'register',
                 secret: WEBHOOK_SECRET,
                 ...fields,
-                // Ranked: [{ committee: 'DISEC', portfolio: 'India' }, ...]
-                choices: chosen.map(({ committee, portfolio }) => ({ committee: committee.code, portfolio })),
+                // Ranked: [{ committee: 'DISEC', portfolio: 'India' }, ...]. The script refuses an
+                // empty portfolio, so a committee without portfolios sends "N/A".
+                choices: chosen.map(({ committee, portfolio }) => ({
+                    committee: committee.code,
+                    portfolio: committee.noPortfolio ? 'N/A' : portfolio,
+                })),
                 details,
                 feeCategory: fee.category,
                 feeAmount: fee.amount,
