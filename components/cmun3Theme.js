@@ -49,7 +49,8 @@ export const PHOTOS = {
     ],
   },
   'international-press': {
-    cover: { src: gallery('day2-29'), alt: 'Two International Press journalists at their desk with press placards', position: '45% 40%' },
+    // Supplied by the team.
+    cover: { src: '/images/cmun-3/international-press.webp', alt: 'Four International Press journalists taking notes behind their press placards', position: '45% 15%' },
     strip: [
       { src: gallery('day1-30'), alt: 'Handwritten notes beside the CMUN 2025 diary' },
       { src: gallery('day2-15'), alt: 'A delegate reading a handwritten note' },
