@@ -52,7 +52,13 @@ export default function CMUN3Register() {
 
         <section id="register" className="mx-auto max-w-3xl scroll-mt-24 px-4 py-12 sm:px-6 lg:py-20">
           {CMUN3_OPEN ? (
-            <CommitteeRegistrationForm firstChoice={firstChoice} />
+            <>
+              <p className="mb-6 border border-ink/15 bg-white px-5 py-4 text-sm leading-relaxed shadow-sm sm:px-10">
+                For team registrations, reach out to the Delegate Affairs team or mail us at{' '}
+                <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-primary underline underline-offset-4">{SUPPORT_EMAIL}</a>.
+              </p>
+              <CommitteeRegistrationForm firstChoice={firstChoice} />
+            </>
           ) : (
             <div className="border border-ink/15 bg-white p-8 text-center shadow-sm sm:p-12">
               <h2 className="font-serif-display text-3xl font-bold">Registrations are closed</h2>
