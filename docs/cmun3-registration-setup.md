@@ -24,7 +24,7 @@ The form shows the fee and the matching "Pay" button only after the email is ver
 
 The site deliberately shows each person only their own amount: no "NIET" or "outside NIET" labels and no list of fees, and the chatbot does not quote amounts. The table above is for the team.
 
-IPL Auction is marked **coming soon** (`comingSoon: true` in `lib/cmun3-config.js`): it is listed but cannot be chosen, and its page says registration opens soon. Delete that line to open it.
+IPL Auction is open and priced like the other delegate committees (₹799 or ₹1199 by verified email). To hold a committee back, add `comingSoon: true` to it in `lib/cmun3-config.js`: it is then listed but cannot be chosen, and its page says registration opens soon.
 
 ## What the form asks
 
@@ -341,7 +341,7 @@ Everything below is in `lib/cmun3-config.js` (no secrets, committed):
 | `CONTACTS` | the names and numbers under "Get in touch" on the registration page |
 | `COMMITTEES[].feeCategory` | a flat fee for a committee, which then cannot be ranked with differently priced ones (International Press uses `press`) |
 | `COMMITTEES[].noPortfolio` | `true` for a committee that asks no portfolio and has no matrix tab (International Press); it can be chosen only once, and the Sheet gets `N/A` as its portfolio |
-| `COMMITTEES[].comingSoon` | `true` lists a committee but keeps it out of registration (IPL for now) |
+| `COMMITTEES[].comingSoon` | `true` lists a committee but keeps it out of registration (none at present) |
 | `CMUN3_OPEN` | `false` closes registrations (pages show a notice, API returns 410) |
 | `CMUN3_DATE`, `CMUN3_VENUE`, `CMUN3_ELIGIBILITY` | shown in the page headers; the venue reads "To be announced" while empty |
 
